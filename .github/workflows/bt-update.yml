@@ -7,10 +7,20 @@ jobs:
   b:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      M: vosk-model-small-en-us-0.15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: "17"}
+      - name: Voice model
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets
+          curl -fL --retry 5 --retry-delay 5 -o "app/src/main/assets/$M.zip" "https://alphacephei.com/vosk/models/$M.zip"
+          unzip -tq "app/src/main/assets/$M.zip"
+          sed -i 's/versionCode = 2/versionCode = 3/; s/versionName = "1.1.0"/versionName = "1.1.1"/' app/build.gradle.kts
+          grep 'versionName = "1.1.1"' app/build.gradle.kts
       - name: Bld
         run: |
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -22,5 +32,6 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk LiveTranslate.apk
+          unzip -l LiveTranslate.apk | grep "$M"
       - uses: softprops/action-gh-release@v2
         with: {tag_name: v2, make_latest: "true", name: LiveTranslate Bluetooth V2, files: LiveTranslate.apk, prerelease: false}
