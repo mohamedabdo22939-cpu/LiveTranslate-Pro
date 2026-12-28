@@ -244,43 +244,22 @@
                 android:id="@+id/layout_key_box"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_notice"
                 android:orientation="vertical"
-                android:layout_marginTop="12dp"
-                android:visibility="gone">
+                android:padding="12dp">
 
                 <TextView
+                    android:id="@+id/tv_bt_help"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="مفتاح Google Cloud Speech-to-Text API (مطلوب فقط لالتقاط صوت التطبيق الداخلي مباشرةً)"
-                    android:textColor="@color/white_secondary"
-                    android:textSize="12sp" />
-
-                <EditText
-                    android:id="@+id/et_cloud_key"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:background="@drawable/bg_input"
-                    android:hint="AIzaSy..."
-                    android:inputType="text"
-                    android:padding="12dp"
-                    android:singleLine="true"
+                    android:lineSpacingExtra="3dp"
                     android:textColor="@color/white"
-                    android:textColorHint="@color/white_dim"
-                    android:textDirection="ltr"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="💡 بدون مفتاح API؟ اختر «ميكروفون الهاتف» وشغّل فيديو يوتيوب/تيك توك بصوت مسموع عبر السماعة أو سبيكر البلوتوث — سيلتقطه الميكروفون ويترجمه مجانًا بدون أي مفتاح."
-                    android:textColor="@color/subtitle_translated"
-                    android:textSize="11sp" />
+                    android:textSize="12.5sp" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Display settings -->
+            <!-- Display settings -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

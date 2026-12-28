@@ -13,8 +13,8 @@ android {
         applicationId = "com.mohamed.livetranslate"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         resourceConfigurations += listOf("ar", "en")
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -72,6 +72,9 @@ android {
     }
 
     packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += listOf("META-INF/DEPENDENCIES", "META-INF/AL2.0", "META-INF/LGPL2.1")
         }
@@ -86,6 +89,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
+
+    // Offline Vosk speech-to-text (works from PCM of captured app audio while Bluetooth plays sound)
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
 
     // Google ML Kit On-Device Translation (no API key required)
     implementation("com.google.mlkit:translate:17.0.3")

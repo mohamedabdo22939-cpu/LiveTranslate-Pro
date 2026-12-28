@@ -65,7 +65,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvLiveTrans: TextView
     private lateinit var tvBtInfo: TextView
     private lateinit var layoutKeyBox: View
-    private lateinit var etCloudKey: EditText
     private lateinit var btnStart: Button
 
     private val uiReceiver = object : BroadcastReceiver() {
@@ -140,14 +139,12 @@ class MainActivity : AppCompatActivity() {
         tvLiveTrans = findViewById(R.id.tv_live_translation)
         tvBtInfo = findViewById(R.id.tv_bt_info)
         layoutKeyBox = findViewById(R.id.layout_key_box)
-        etCloudKey = findViewById(R.id.et_cloud_key)
         btnStart = findViewById(R.id.btn_start)
 
         setupSpinners()
         setupSlidersAndChecks()
         setupButtons()
 
-        etCloudKey.setText(Prefs.cloudKey(this))
         renderHistory()
 
         // Notification permission on Android 13+ so foreground-service status is visible
@@ -254,7 +251,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateAudioModeUi(mode: String) {
-        layoutKeyBox.visibility = if (mode == LanguageOptions.MODE_DEVICE) View.VISIBLE else View.GONE
+        layoutKeyBox.visibility = View.VISIBLE
+        val help = findViewById<TextView>(R.id.tv_bt_help)
+        help.text = when (mode) {
+            LanguageOptions.MODE_DEVICE ->
+                "🎧 مخصوص للاستماع من سماعة البلوتوث (أو سبيكر البلوتوث):\n" +
+                "• صوت الفيديو يخرج في سماعتك بجودة الموسيقى الطبيعية (A2DP) وبالخصوصية، وأنت تقرأ الترجمة العربية على الشاشة.\n" +
+                "• هذا الوضع يلتقط الصوت من داخل الهاتف مباشرة ولا يعتمد على ميكروفون الهاتف.\n" +
+                "• مجاني ولا يحتاج أي مفتاح API! أول استخدام للغة هيحمّل حزمة صوت (~40MB) مرة واحدة فقط.\n" +
+                "• عند السماح بـ«تسجيل الشاشة/الصوت» اختر السماح — التطبيق يلتقط الصوت فقط ليترجمه."
+            LanguageOptions.MODE_BLUETOOTH ->
+                "🎙️ ميكروفون سماعة البلوتوث (وضع المكالمات SCO):\n" +
+                "• يستخدم ميكروفون السماعة في سماعك أنت وأنت تتكلم باللغة الأصلية (إنجليزي/إسباني/فرنسي) فيترجم كلامك للعربية.\n" +
+                "• ملاحظة: وضع SCO يجعل السماعة مؤقتًا في وضع المكالمة وليس وضع الموسيقى — فهو للتحدث وليس لسماع الأغاني داخلها."
+            else ->
+                "📱 ميكروفون الهاتف:\n" +
+                "• مناسب عندما تشغّل الصوت مسموعًا عاليًا من سبيكر البلوتوث الخارجي أو سماعة التلفاز.\n" +
+                "• لا يعمل مع صوت داخل سماعات الأذن داخل ودنك لأن صوتها لا يخرج للغرفة — لذلك لهذا الغرض استخدم أول خيار «سماعة البلوتوث للاستماع»."
+        }
         refreshBtInfo()
     }
 
@@ -409,7 +423,6 @@ class MainActivity : AppCompatActivity() {
             .putInt("bg_alpha_percent", alpha)
             .putBoolean("auto_translate", findViewById<CheckBox>(R.id.chk_auto_translate).isChecked)
             .putBoolean("speak_tts", findViewById<CheckBox>(R.id.chk_speak_tts).isChecked)
-            .putString("cloud_speech_key", etCloudKey.text?.toString()?.trim() ?: "")
             .apply()
     }
 

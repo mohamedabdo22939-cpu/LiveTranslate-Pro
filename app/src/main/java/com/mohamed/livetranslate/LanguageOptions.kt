@@ -40,11 +40,10 @@ object LanguageOptions {
     const val MODE_DEVICE = "device"
 
     val AUDIO_MODES = listOf(
-        Triple(MODE_MIC, "ميكروفون الهاتف (يلتقط صوت السماعة/البلوتوث الخارجي)", ""),
-        Triple(MODE_BLUETOOTH, "ميكروفون سماعة البلوتوث (Bluetooth SCO)", ""),
-        Triple(MODE_DEVICE, "صوت التطبيق الداخلي (صوت الفيديو مباشرة من الهاتف)", "")
-    ).map { it.first to it.second }
-
+        MODE_DEVICE to "🎧 سماعة البلوتوث للاستماع: صوت الفيديو في سماعتك والترجمة على الشاشة",
+        MODE_MIC to "📱 ميكروفون الهاتف: يلتقط صوت سبيكر البلوتوث العالي أو الغرفة",
+        MODE_BLUETOOTH to "🎙️ ميكروفون سماعة البلوتوث: عندما تتكلم أنت في ميكروفون السماعة"
+    )
     fun audioModeLabel(mode: String): String =
         AUDIO_MODES.firstOrNull { it.first == mode }?.second ?: AUDIO_MODES.first().second
 }

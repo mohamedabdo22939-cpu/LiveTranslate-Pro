@@ -16,7 +16,7 @@ object Prefs {
         prefs(context).getString("target_lang", "ar") ?: "ar"
 
     fun audioMode(context: Context): String =
-        prefs(context).getString("audio_mode", LanguageOptions.MODE_MIC) ?: LanguageOptions.MODE_MIC
+        prefs(context).getString("audio_mode", LanguageOptions.MODE_DEVICE) ?: LanguageOptions.MODE_DEVICE
 
     fun fontSize(context: Context): Float =
         prefs(context).getFloat("font_size", 26f)

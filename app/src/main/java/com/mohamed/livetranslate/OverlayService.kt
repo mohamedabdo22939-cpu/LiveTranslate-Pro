@@ -81,6 +81,9 @@ class OverlayService : Service(), SpeechTranscriber.Listener {
     private val btSco by lazy { BluetoothScoHelper(this) }
     private var speechTranscriber: SpeechTranscriber? = null
     private var internalTranscriber: InternalAudioTranscriber? = null
+    private var voskTranscriber: VoskPlaybackTranscriber? = null
+    private var voskPrepareJob: Job? = null
+    private var deviceSessionLang = ""
 
     private var mediaProjection: MediaProjection? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -98,6 +101,10 @@ class OverlayService : Service(), SpeechTranscriber.Listener {
     private val settingsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             applyDisplaySettings()
+            if (listening && Prefs.audioMode(this@OverlayService) == LanguageOptions.MODE_DEVICE && Prefs.sourceLang(this@OverlayService) != deviceSessionLang) {
+                startDeviceAudioFlow()
+                return
+            }
             if (listening) {
                 val mode = Prefs.audioMode(this@OverlayService)
                 if (mode == LanguageOptions.MODE_MIC || mode == LanguageOptions.MODE_BLUETOOTH) {
@@ -159,7 +166,7 @@ class OverlayService : Service(), SpeechTranscriber.Listener {
 
     private fun startServiceAndOverlay(startListeningImmediately: Boolean, intent: Intent?) {
         acquireMediaProjectionIfPresent(intent)
-        val typeForNow = if (Prefs.audioMode(this) == LanguageOptions.MODE_DEVICE && mediaProjection != null) {
+        val typeForNow = if (Prefs.audioMode(this) == LanguageOptions.MODE_DEVICE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         } else if (hasMicPermission()) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
@@ -608,63 +615,74 @@ class OverlayService : Service(), SpeechTranscriber.Listener {
 
     private fun startDeviceAudioFlow() {
         stopAudioSourcesOnly()
-        val key = Prefs.cloudKey(this).trim()
+
+        val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
+        startForegroundSafe(fgsType)
+
         val projection = getOrCreateMediaProjection()
-
-        // Graceful fallback: if API key not added yet, use phone mic for free so it works immediately
-        if (key.isEmpty() || projection == null) {
-            lastStatusText = if (key.isEmpty()) {
-                "وضع الميكروفون (أضف مفتاح API للصوت الداخلي)"
-            } else {
-                "وضع الميكروفون (افتح التطبيق لإذن الصوت الداخلي)"
-            }
+        if (projection == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             startMicrophoneFlow(useBluetooth = false)
             return
         }
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            startMicrophoneFlow(useBluetooth = false)
-            return
-        }
-
-        startForegroundSafe(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        val langCode = Prefs.sourceLang(this)
+        deviceSessionLang = langCode
 
         listening = true
         Prefs.setListeningWanted(this, true)
         updateBubbleVisuals()
         updateNotification()
         broadcastStateChanged()
+        updateLiveTextsOnSubtitle("🎧 وضع سماعة البلوتوث: جاري تجهيز محرك الصوت…")
 
-        val cit = InternalAudioTranscriber(object : InternalAudioTranscriber.Listener {
-            override fun onTranscript(text: String) {
-                if (listening) handleFinalText(text)
-            }
-
-            override fun onStatus(status: String) {
-                mainHandler.post { if (listening) updateLiveTextsOnSubtitle(status) }
-            }
-
-            override fun onFatal(message: String) {
-                mainHandler.post {
-                    if (listening) {
-                        internalTranscriber?.stop()
-                        updateLiveTextsOnSubtitle(message)
+        voskPrepareJob = serviceScope.launch {
+            try {
+                val model = VoskModelManager.ensureModel(applicationContext, langCode) { msg ->
+                    mainHandler.post {
+                        if (listening) updateLiveTextsOnSubtitle(msg)
                     }
                 }
-            }
+                if (!listening) return@launch
 
-            override fun onAudioLevel(rms: Double) {
-                // Pulse bubble subtly on sound
-                if (listening && bubbleView != null) {
-                    val scale = (1f + (rms / 6000.0).toFloat()).coerceIn(1f, 1.22f)
-                    bubbleView?.findViewById<FrameLayout>(R.id.bubble_button)?.scaleX = scale
-                    bubbleView?.findViewById<FrameLayout>(R.id.bubble_button)?.scaleY = scale
+                val p = mediaProjection ?: getOrCreateMediaProjection()
+                if (p == null) {
+                    listening = false
+                    updateBubbleVisuals()
+                    updateLiveTextsOnSubtitle("انتهت صلاحية إذن الصوت الداخلي — أعد التشغيل من التطبيق")
+                    broadcastStateChanged()
+                    return@launch
+                }
+
+                val vt = VoskPlaybackTranscriber(p, model, object : VoskPlaybackTranscriber.Listener {
+                    override fun onPartial(text: String) {
+                        if (listening) this@OverlayService.onPartial(text)
+                    }
+
+                    override fun onFinal(text: String) {
+                        if (listening) handleFinalText(text)
+                    }
+
+                    override fun onFatal(message: String) {
+                        mainHandler.post {
+                            if (listening) updateLiveTextsOnSubtitle(message)
+                        }
+                    }
+                })
+                voskTranscriber = vt
+                vt.start()
+                updateLiveTextsOnSubtitle("🎧 سماعتك تعمل بجودتها • الترجمة فوق الفيديو")
+            } catch (e: Exception) {
+                if (listening) {
+                    listening = false
+                    Prefs.setListeningWanted(this@OverlayService, false)
+                    updateBubbleVisuals()
+                    updateNotification()
+                    updateLiveTextsOnSubtitle("تعذّر تحميل حزمة الصوت — اتصل بالإنترنت مرة لتحميل 40MB ثم ابدأ")
+                    broadcastStateChanged()
                 }
             }
-        })
-        internalTranscriber = cit
-        cit.start(projection, key, LanguageOptions.localeFor(Prefs.sourceLang(this)))
-        updateLiveTextsOnSubtitle("يستمع لصوت الفيديو الداخلي…")
+        }
     }
 
     private fun getOrCreateMediaProjection(): MediaProjection? {
@@ -714,6 +732,10 @@ class OverlayService : Service(), SpeechTranscriber.Listener {
         speechTranscriber = null
         internalTranscriber?.stop()
         internalTranscriber = null
+        voskPrepareJob?.cancel()
+        voskPrepareJob = null
+        voskTranscriber?.stop()
+        voskTranscriber = null
         btSco.stopSco()
     }
 
