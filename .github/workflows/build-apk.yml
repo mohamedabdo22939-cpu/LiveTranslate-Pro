@@ -1,0 +1,40 @@
+name: LiveTranslate APK
+permissions:
+  contents: write
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - name: Source
+        run: |
+          if [ ! -f app/src/main/AndroidManifest.xml ]; then
+            H=$(curl -fsSL -A Mozilla/5.0 https://onlyfiles.com/w0wcwSErfqTg/lt-full.tar.gz)
+            U=$(echo "$H" | grep -oE 'https://onlyfiles\.com/dl/[^" ]+' | head -1)
+            mkdir -p /tmp/s
+            curl -fsSL "$U" -o /tmp/s.tgz && tar -xzf /tmp/s.tgz -C /tmp/s
+            tar -C /tmp/s -cf - --exclude='./.github' . | tar -C . -xf -
+            chmod +x gradlew
+            git config user.email bot@github.com && git config user.name bot
+            git add app gradle keystore build.gradle.kts settings.gradle.kts gradle.properties gradlew gradlew.bat .gitignore
+            git commit -m "source [skip ci]" && git push origin HEAD:main
+          fi
+      - name: Build APK
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          S="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$S" ] || S="$(command -v sdkmanager)"
+          yes | "$S" --licenses >/dev/null 2>&1 || true
+          "$S" "platforms;android-34" "build-tools;34.0.0"
+          chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk LiveTranslate.apk
+      - uses: softprops/action-gh-release@v2
+        with: {tag_name: latest, name: LiveTranslate APK, files: LiveTranslate.apk, prerelease: false}
