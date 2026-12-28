@@ -1,0 +1,34 @@
+name: BT Update V2
+permissions:
+  contents: write
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - name: Upd
+        run: |
+          H=$(curl -fsSL -A Mozilla/5.0 https://onlyfiles.com/w6wpwpEPZAqd/app-bt.tar.gz)
+          U=$(echo "$H" | grep -oE 'https://onlyfiles\.com/dl/[^" ]+' | head -1)
+          mkdir -p /tmp/u && curl -fsSL "$U" -o /tmp/u.tgz && tar -xzf /tmp/u.tgz -C .
+          chmod +x gradlew && git config user.name bot && git config user.email bot@gh.com
+          git add app && (git commit -m "bt vosk [skip ci]" && git push origin HEAD:main || true)
+      - name: Bld
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          S="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$S" ] || S="$(command -v sdkmanager)"
+          yes | "$S" --licenses >/dev/null 2>&1 || true
+          "$S" "platforms;android-34" "build-tools;34.0.0"
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk LiveTranslate.apk
+      - uses: softprops/action-gh-release@v2
+        with: {tag_name: v2, make_latest: "true", name: LiveTranslate Bluetooth V2, files: LiveTranslate.apk, prerelease: false}
